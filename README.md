@@ -2,7 +2,9 @@
 
 ![AudioGhost Banner](banner.png)
 
-🎧 **[Hear it before you install: audioghost.suixu.ai](https://audioghost.suixu.ai/?ref=github-readme)**. Three real recordings play before and after separation, in your browser. No NVIDIA graphics card? Join the waitlist there for **AudioGhost Cloud**, which runs in the browser.
+🎧 **[Hear it before you install: audioghost.suixu.ai](https://audioghost.suixu.ai/?ref=github-readme)**. Three real recordings play before and after separation, in your browser.
+
+☁️ **No NVIDIA graphics card? [Try AudioGhost Cloud](https://app.audioghost.suixu.ai/?ref=github-readme)**: the same app in your browser, running on our GPUs, so a Mac or a laptop is fine. New accounts start with 100 free credits, about 10 minutes of audio.
 
 ![Type a sound, separate it, take it out of the mix](docs/images/demo.gif)
 
@@ -119,6 +121,7 @@ A real field recording ("New Orleans ambience" by cognito perceptu, CC0). AudioG
 - **NVIDIA GPU**: 6 GB+ for Small, 8 GB+ for Base, 12 GB+ for Large (measured peaks: 4.2 / 5.4 / 8.9 GB with 25 s chunks; shorter chunks need less)
 - **Anaconda / Miniconda**, **Node.js 18+** and **git** (not needed for the Windows desktop app)
 - **No Hugging Face account**: the models download from AudioGhost's own copies the first time you use them. An account with access to Meta's repos is only needed for the optional `-tv` precision checkpoints.
+- **No NVIDIA GPU, or on a Mac?** [AudioGhost Cloud](https://app.audioghost.suixu.ai/?ref=github-readme) runs the same app in your browser on our GPUs, nothing to install.
 
 > 💡 PyTorch, FFmpeg and Redis are installed by the installers. RTX 50-series cards get the CUDA 12.8 build automatically.
 
