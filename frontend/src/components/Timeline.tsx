@@ -110,9 +110,11 @@ interface Props {
   onZoom: (zoom: number) => void;
   onAddHint: (hint: Omit<Region, "id">) => void;
   onRemoveHint: (id: string) => void;
+  /** Phone layout only: a finger drag on a track selects instead of scrolling the timeline ("Select a part"). */
+  touchSelect?: boolean;
 }
 
-const pct = (seconds: number, duration: number) => `${(Math.max(0, Math.min(duration, seconds)) / duration) * 100}%`;
+const pct =(seconds: number, duration: number) => `${(Math.max(0, Math.min(duration, seconds)) / duration) * 100}%`;
 
 function Playhead({
   player,
@@ -316,6 +318,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
     onZoom,
     onAddHint,
     onRemoveHint,
+    touchSelect = false,
   },
   ref,
 ) {
@@ -330,6 +333,8 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
     t0: number;
     lane: string | null;
     moved: boolean;
+    /** A finger on the phone layout outside "Select a part": it may scroll; lifted in place it seeks. */
+    browse?: boolean;
   } | null>(null);
   /** After the next layout, keep this time at this x of the view (zooming around a point). */
   const anchor = useRef<{ time: number; x: number } | null>(null);
@@ -346,7 +351,10 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
   }, []);
 
   const compact = visible > 0 && visible < 640;
-  const head = compact ? 176 : 288;
+  // Phones: a narrow head column (name, Only/Remove, level; the rest is in each track's menu) stays on the left
+  // while a finger swipe scrolls the lanes.
+  const phone = visible > 0 && visible < 520;
+  const head = phone ? Math.round(Math.min(140, Math.max(124, visible * 0.34))) : compact ? 176 : 288;
   const base = Math.max(200, (visible || 1000) - head);
   const laneWidth = base * zoom;
 
@@ -462,7 +470,11 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
     if (target.closest("[data-no-drag]")) return;
     const rect = canvas.current.getBoundingClientRect();
     if (event.clientX - rect.left < head) return;
-    canvas.current.setPointerCapture(event.pointerId);
+    // On the phone layout a finger on a track scrolls (the browser pans; see touch-action) unless "Select a part"
+    // is on; the ruler and the selection's edges still drag.
+    const browse = phone && event.pointerType === "touch" && !touchSelect &&
+      !target.closest("[data-ruler]") && !target.closest("[data-edge]");
+    if (!browse) canvas.current.setPointerCapture(event.pointerId);
     moveHover(null);
     const t = timeAt(event.clientX);
     const lane = target.closest<HTMLElement>("[data-lane]")?.dataset.lane ?? null;
@@ -480,7 +492,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
       gesture.current = { type: "select", x0: event.clientX, t0: from, lane: selection?.lane ?? lane, moved: true };
       setDraft({ start: Math.min(from, t), end: Math.max(from, t), lane: selection?.lane ?? lane });
     } else {
-      gesture.current = { type: marking ? "mark" : "select", x0: event.clientX, t0: t, lane, moved: false };
+      gesture.current = { type: marking ? "mark" : "select", x0: event.clientX, t0: t, lane, moved: false, browse };
     }
   };
 
@@ -495,6 +507,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
       player.seek(t);
       return;
     }
+    if (g.browse) return; // a swipe scrolls the timeline; only a tap (pointer up in place) seeks
     if (!g.moved && Math.abs(event.clientX - g.x0) <= DRAG_PIXELS) return;
     g.moved = true;
     edgeScroll(event.clientX);
@@ -554,13 +567,48 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
 
   const shown = draft ?? selection;
   const left = (seconds: number) => head + (Math.max(0, Math.min(duration, seconds)) / duration) * laneWidth;
-  const style = { "--head-width": `${head}px`, "--lane-width": `${laneWidth}px` } as CSSProperties;
+  const style = {
+    "--head-width": `${head}px`,
+    "--lane-width": `${laneWidth}px`,
+    "--view-width": `${visible || 0}px`,
+  } as CSSProperties;
   const rest = session.rest;
   const restJob = session.rest_job;
   const versions: RestVersion[] = rest ? [...rest.alts, rest].sort((a, b) => a.rev - b.rev) : [];
   const versionIndex = rest ? versions.findIndex((v) => v.rev === rest.rev) : 0;
   const restBusy = restJob?.status === "queued" || restJob?.status === "running";
   const restMenu: (MenuItem | null)[] = [
+    // Phones have no room for the version stepper and the rebuild button in the head: they are here instead.
+    ...(phone && rest && versions.length > 1 && !restBusy
+      ? [
+          {
+            label: "Earlier version",
+            hint: `Version ${versionIndex + 1} of ${versions.length}`,
+            icon: <ChevronLeft size={15} aria-hidden="true" />,
+            disabled: versionIndex <= 0,
+            onSelect: () => actions.onRestVersion(versions[versionIndex - 1].rev),
+          } as MenuItem,
+          {
+            label: "Later version",
+            hint: `Version ${versionIndex + 1} of ${versions.length}`,
+            icon: <ChevronRight size={15} aria-hidden="true" />,
+            disabled: versionIndex >= versions.length - 1,
+            onSelect: () => actions.onRestVersion(versions[versionIndex + 1].rev),
+          } as MenuItem,
+          null,
+        ]
+      : []),
+    ...(phone && done.length > 1 && !restJob
+      ? [
+          {
+            label: "Try everything else again",
+            hint: "The model removes the sounds again; this version is kept",
+            icon: <RefreshCw size={15} aria-hidden="true" />,
+            onSelect: actions.onRebuildRest,
+          } as MenuItem,
+          null,
+        ]
+      : []),
     { label: "Download this track", icon: <Download size={15} aria-hidden="true" />, onSelect: () => actions.onDownload("rest") },
     ...(rest && rest.alts.length
       ? [
@@ -582,6 +630,8 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
         className={styles.canvas}
         ref={canvas}
         data-compact={compact || undefined}
+        data-phone={phone || undefined}
+        data-select={phone && touchSelect ? "" : undefined}
         data-marking={marking ? marking.kind : undefined}
         style={{ ...style, width: head + laneWidth }}
         onPointerDown={onPointerDown}
@@ -675,6 +725,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
                 <Headphones size={15} aria-hidden="true" />
                 <span className={styles.long}>Hold to hear the original</span>
                 <span className={styles.short}>Hold: original</span>
+                <span className={styles.tiny}>Hold</span>
               </button>
             ) : (
               <div className={styles.sub}>The untouched source</div>
@@ -701,6 +752,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
             onFocus={() => onFocus(sound.id)}
             points={points}
             compact={compact}
+            phone={phone}
           />
         ))}
 
@@ -716,7 +768,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
               <div className={styles.headTop}>
                 <span className={styles.swatch} style={{ background: "var(--track-rest)" }} />
                 <span className={styles.name}>Everything else</span>
-                {versions.length > 1 && !restBusy && (
+                {versions.length > 1 && !restBusy && !phone && (
                   <Stepper
                     noun="version"
                     index={versionIndex}
@@ -725,9 +777,11 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
                     onStep={(index) => actions.onRestVersion(versions[index].rev)}
                   />
                 )}
-                <Menu label="More for everything else" className={cx(ui.iconButton, ui.iconTiny)} items={restMenu}>
-                  <Ellipsis size={16} aria-hidden="true" />
-                </Menu>
+                {!phone && (
+                  <Menu label="More for everything else" className={cx(ui.iconButton, ui.iconTiny)} items={restMenu}>
+                    <Ellipsis size={16} aria-hidden="true" />
+                  </Menu>
+                )}
               </div>
               <div className={styles.status} aria-live={restBusy ? "polite" : undefined}>
                 <OnlyRemove
@@ -767,9 +821,10 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
                           : "What the model leaves after removing the tracks above, one after another"
                       }
                     >
+                      {phone && rest.stale && <AlertTriangle size={12} aria-hidden="true" />}
                       {rest.stale ? "Out of date" : done.length > 1 ? `${done.length} sounds out` : "What is left"}
                     </span>
-                    {done.length > 1 && (
+                    {done.length > 1 && !phone && (
                       <IconButton
                         label="Try everything else again (the model removes the sounds again; this version is kept)"
                         size="tiny"
@@ -777,6 +832,11 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(
                       >
                         <RefreshCw size={14} aria-hidden="true" />
                       </IconButton>
+                    )}
+                    {phone && (
+                      <Menu label="More for everything else" className={cx(ui.iconButton, ui.iconTiny)} items={restMenu}>
+                        <Ellipsis size={16} aria-hidden="true" />
+                      </Menu>
                     )}
                   </>
                 )}
@@ -863,6 +923,7 @@ function SoundRow({
   onFocus,
   points,
   compact,
+  phone,
 }: {
   sound: Sound;
   session: Session;
@@ -877,6 +938,8 @@ function SoundRow({
   points: number;
   /** A narrow head: the takes sit on the second line, in place of the take's description. */
   compact: boolean;
+  /** The phone's head column: no take stepper or "try again" button (both are in the menu), no take description. */
+  phone: boolean;
 }) {
   const take = sound.take;
   const peaks = usePeaks(take ? take.peaks_url : null);
@@ -898,6 +961,26 @@ function SoundRow({
 
   const menu: (MenuItem | null)[] = take
     ? [
+        // Phones show no take stepper: the takes are here instead.
+        ...(phone && sound.takes.length > 1
+          ? [
+              {
+                label: "Earlier take",
+                hint: `Take ${index + 1} of ${sound.takes.length}`,
+                icon: <ChevronLeft size={15} aria-hidden="true" />,
+                disabled: index <= 0,
+                onSelect: () => actions.onTake(sound, sound.takes[index - 1]),
+              } as MenuItem,
+              {
+                label: "Later take",
+                hint: `Take ${index + 1} of ${sound.takes.length}`,
+                icon: <ChevronRight size={15} aria-hidden="true" />,
+                disabled: index >= sound.takes.length - 1,
+                onSelect: () => actions.onTake(sound, sound.takes[index + 1]),
+              } as MenuItem,
+              null,
+            ]
+          : []),
         {
           label: "Try again",
           hint: "A new take with another seed. This one is kept.",
@@ -954,6 +1037,12 @@ function SoundRow({
       ]
     : [];
 
+  const menuButton = (
+    <Menu label={`More for ${name}`} className={cx(ui.iconButton, ui.iconTiny)} items={menu}>
+      <Ellipsis size={16} aria-hidden="true" />
+    </Menu>
+  );
+
   return (
     <div className={styles.row}>
       <div className={styles.head} data-no-drag data-focused={focused || undefined} onPointerDown={onFocus}>
@@ -962,12 +1051,10 @@ function SoundRow({
           <span className={styles.name} title={name}>
             {name}
           </span>
-          {take && (
+          {take && !phone && (
             <>
               {!compact && takeStepper}
-              <Menu label={`More for ${name}`} className={cx(ui.iconButton, ui.iconTiny)} items={menu}>
-                <Ellipsis size={16} aria-hidden="true" />
-              </Menu>
+              {menuButton}
             </>
           )}
           {!take && running && (
@@ -1008,6 +1095,12 @@ function SoundRow({
                   <X size={14} aria-hidden="true" />
                 </IconButton>
               </>
+            ) : phone ? (
+              // Phones: the name gets the head's whole width, so the menu sits at the end of this line.
+              <>
+                <span className={styles.statusFill} />
+                {menuButton}
+              </>
             ) : (
               <>
                 {compact && takeStepper}
@@ -1029,11 +1122,11 @@ function SoundRow({
               <AlertTriangle size={12} aria-hidden="true" /> {failed.error || "Separation failed"}
             </div>
             <div className={styles.actions}>
-              <button type="button" className={styles.smallButton} onClick={() => actions.onRetry(sound)}>
-                <RotateCcw size={12} aria-hidden="true" /> Try again
+              <button type="button" className={styles.smallButton} aria-label="Try again" onClick={() => actions.onRetry(sound)}>
+                <RotateCcw size={12} aria-hidden="true" /> <span className={styles.smallLabel}>Try again</span>
               </button>
-              <button type="button" className={styles.smallButton} onClick={() => actions.onDrop(failed)}>
-                <Trash2 size={12} aria-hidden="true" /> Remove
+              <button type="button" className={styles.smallButton} aria-label="Remove" onClick={() => actions.onDrop(failed)}>
+                <Trash2 size={12} aria-hidden="true" /> <span className={styles.smallLabel}>Remove</span>
               </button>
             </div>
           </>
