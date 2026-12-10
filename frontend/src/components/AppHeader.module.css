@@ -170,3 +170,26 @@
     display: none;
   }
 }
+
+/* Phones with a file open: one row. The logo stays without its wordmark, Projects keeps its icon, and "New file"
+   goes (Projects leads to the same place). */
+@media (max-width: 640px) {
+  .header {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 14px;
+  }
+
+  .header:has(.fileChip) .wordmark,
+  .header:has(.fileChip) .spacer,
+  .fileChip .newFile,
+  .projectsLabel {
+    display: none;
+  }
+
+  .fileChip {
+    flex: 1 1 auto;
+    height: 40px;
+    padding: 0 12px;
+  }
+}

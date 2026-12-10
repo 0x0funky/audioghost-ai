@@ -11,6 +11,7 @@ import {
   PanelRightOpen,
   Pause,
   Play,
+  Plus,
   Redo2,
   Repeat,
   ScanLine,
@@ -77,12 +78,12 @@ function Clock({ player, duration }: { player: MultiTrackPlayer; duration: numbe
   );
 }
 
-function PlayButton({ player }: { player: MultiTrackPlayer }) {
+function PlayButton({ player, className }: { player: MultiTrackPlayer; className?: string }) {
   const snap = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
   return (
     <button
       type="button"
-      className={styles.play}
+      className={className ? `${styles.play} ${className}` : styles.play}
       aria-label={snap.playing ? "Pause" : "Play"}
       title={snap.playing ? "Pause (Space)" : "Play (Space)"}
       onClick={() => player.toggle()}
@@ -215,6 +216,18 @@ export function Workspace({
   // Marking ends by itself when its sound is sent, removed or undone.
   const marking = markingFor && pending.some((p) => p.key === markingFor.key) ? markingFor : null;
   const [selection, setSelection] = useState<Selection | null>(null);
+  // Phone layout: a finger drag on a track scrolls the timeline; "Select a part" makes the next drag select,
+  // and making a selection goes back to scrolling.
+  const [touchSelect, setTouchSelect] = useState(false);
+  // Phones: the Separate panel is a bottom sheet, opened from the bar at the bottom of the screen.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const openSheet = () => {
+    setSheetOpen(true);
+    setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 280);
+  };
+  useEffect(() => {
+    if (selection) setTouchSelect(false);
+  }, [selection]);
   const [focus, setFocus] = useState<string | null>(null);
   const [partOnly, setPartOnly] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -563,6 +576,7 @@ export function Workspace({
     onHoldOriginal: setHoldOriginal,
     onAddSound: () => {
       if (!layout.sideShown) setLayout({ sideShown: true });
+      setSheetOpen(true); // phones: the panel is a bottom sheet
       setTimeout(() => inputRef.current?.focus(), 0);
     },
   };
@@ -814,11 +828,17 @@ export function Workspace({
     // Always there, so the tracks don't jump when a selection appears under the pointer.
     <div className={`${styles.context} ${styles.contextIdle}`}>
       <div className={styles.contextText}>
-        <span className={styles.contextMuted}>
+        <span className={`${styles.contextMuted} ${styles.hintDesk}`}>
           Drag on a track to select a part: play it, loop it, or change the mix there only. Drag the ruler to move the
           playhead.
         </span>
+        <span className={`${styles.contextMuted} ${styles.hintPhone}`}>
+          {touchSelect ? "Drag on a track to select a part." : "Swipe to scroll, tap to move the playhead."}
+        </span>
       </div>
+      <Button size="small" className={styles.touchSelect} aria-pressed={touchSelect} onClick={() => setTouchSelect((on) => !on)}>
+        {touchSelect ? "Cancel" : "Select a part"}
+      </Button>
     </div>
   );
 
@@ -873,7 +893,7 @@ export function Workspace({
               <IconButton label="Back to the start (Home)" onClick={() => player.seek(selection ? selection.start : 0)}>
                 <SkipBack size={18} aria-hidden="true" />
               </IconButton>
-              <PlayButton player={player} />
+              <PlayButton player={player} className={styles.transportPlay} />
               <Clock player={player} duration={duration} />
               <div className={styles.spacer} />
               <IconButton label="Undo (Ctrl+Z)" disabled={!history.canUndo} onClick={() => history.undo()}>
@@ -902,7 +922,7 @@ export function Workspace({
                   <Video size={18} aria-hidden="true" />
                 </IconButton>
               )}
-              <IconButton label="Keyboard shortcuts (?)" onClick={() => setShortcutsOpen(true)}>
+              <IconButton label="Keyboard shortcuts (?)" className={styles.keysButton} onClick={() => setShortcutsOpen(true)}>
                 <Keyboard size={18} aria-hidden="true" />
               </IconButton>
               <IconButton
@@ -944,6 +964,7 @@ export function Workspace({
                 onZoom={setZoom}
                 onAddHint={addHint}
                 onRemoveHint={removeHint}
+                touchSelect={touchSelect}
               />
             </div>
           </div>
@@ -988,7 +1009,14 @@ export function Workspace({
               onReset={() => setLayout({ sideWidth: DEFAULT_LAYOUT.sideWidth })}
             />
           </div>
-          <div className={styles.side}>
+          <div className={styles.sheetBackdrop} data-open={sheetOpen || undefined} onClick={() => setSheetOpen(false)} />
+          <div className={styles.side} data-sheet={sheetOpen ? "open" : "closed"}>
+            <div className={styles.sheetBar}>
+              <span className={styles.sheetHandle} aria-hidden="true" />
+              <IconButton label="Close" size="small" onClick={() => setSheetOpen(false)}>
+                <X size={16} aria-hidden="true" />
+              </IconButton>
+            </div>
             <SeparatePanel
               session={session}
               sounds={sounds}
@@ -1007,7 +1035,11 @@ export function Workspace({
               onHintFromSelection={(key, kind) => {
                 if (selection) addHint({ promptKey: key, kind, start: selection.start, end: selection.end });
               }}
-              onSeparate={separate}
+              onSeparate={async (typed?: string) => {
+                const ok = await separate(typed);
+                if (ok) setSheetOpen(false); // phones: the new track appears behind the closing sheet
+                return ok;
+              }}
               submitting={submitting}
               blocker={blocker}
               gate={modelGate(auth, settings)}
@@ -1016,6 +1048,14 @@ export function Workspace({
               inputRef={inputRef}
               estimate={estimate}
             />
+          </div>
+          {/* Phones: play and "What should be pulled out?" stay at the bottom, where a thumb reaches. */}
+          <div className={styles.phoneBar}>
+            <PlayButton player={player} />
+            <button type="button" className={styles.phoneAsk} onClick={openSheet}>
+              <Plus size={18} aria-hidden="true" />
+              <span>What should be pulled out?</span>
+            </button>
           </div>
         </>
       )}

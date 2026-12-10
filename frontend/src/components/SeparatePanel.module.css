@@ -521,3 +521,16 @@ fieldset.fieldset .hint {
   border-color: var(--accent-strong);
   box-shadow: none;
 }
+
+/* Phones (the panel is a bottom sheet): the Separate button stays at the bottom of the sheet while it scrolls. */
+@media (max-width: 640px) {
+  .submit {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 0 -20px;
+    padding: 12px 20px max(14px, env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border-faint);
+    background: var(--surface-1);
+  }
+}

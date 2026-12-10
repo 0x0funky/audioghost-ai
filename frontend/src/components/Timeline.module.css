@@ -85,6 +85,10 @@
   color: var(--text-3);
 }
 
+.statusFill {
+  flex: 1 1 auto;
+}
+
 .statusText {
   flex: 1 1 auto;
   min-width: 0;
@@ -621,4 +625,117 @@
 
 .dashed {
   border-style: dashed;
+}
+
+/* Phone layout (data-phone, a view under 520 px). The heads stay a narrow column on the left (name, Only/Remove
+   and the level; takes, versions and "try again" are in each track's menu) while a finger swipe scrolls the lanes,
+   and a tap moves the playhead. "Select a part" (data-select) turns a finger drag on a track into a selection
+   again. The ruler, the selection's edges and the level sliders keep their own drags. */
+.tiny {
+  display: none;
+}
+
+.canvas[data-phone] {
+  touch-action: pan-x pan-y;
+}
+
+.canvas[data-phone][data-select] {
+  touch-action: pan-y;
+}
+
+.canvas[data-phone] .ruler,
+.canvas[data-phone] [data-edge] {
+  touch-action: none;
+}
+
+/* A sideways drag on a level moves the slider, not the timeline. */
+.canvas[data-phone] .volume input {
+  touch-action: pan-y;
+}
+
+.canvas[data-phone] .head {
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 8px 6px 6px 10px;
+}
+
+.canvas[data-phone] .headTop {
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 0;
+}
+
+.canvas[data-phone] .swatch {
+  margin-top: 3px;
+}
+
+/* A name takes two lines before it is cut. */
+.canvas[data-phone] .name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: break-word;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.canvas[data-phone] .status {
+  gap: 4px;
+  min-height: 28px;
+}
+
+/* What a take is and what a job says do not fit: their icons stay (a warning), the words are in the title. */
+.canvas[data-phone] .statusText {
+  font-size: 0;
+}
+
+.canvas[data-phone] .db {
+  display: none;
+}
+
+.canvas[data-phone] .rulerHead {
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.canvas[data-phone] .holdButton {
+  gap: 6px;
+  padding: 0 10px;
+}
+
+.canvas[data-phone] .holdButton .short {
+  display: none;
+}
+
+.canvas[data-phone] .holdButton .tiny {
+  display: inline;
+}
+
+.canvas[data-phone] .error {
+  -webkit-line-clamp: 1;
+}
+
+.canvas[data-phone] .smallButton {
+  width: 32px;
+  padding: 0;
+}
+
+.canvas[data-phone] .smallLabel {
+  display: none;
+}
+
+.canvas[data-phone] .addRow {
+  padding: 10px 6px 10px 10px;
+}
+
+.canvas[data-phone] .addRow .holdButton {
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* Its keyboard tips are for a computer. */
+.canvas[data-phone] .addHint {
+  font-size: 0;
 }

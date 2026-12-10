@@ -461,3 +461,248 @@
   line-height: 1.45;
   color: var(--text-2);
 }
+
+/* Phone layout: the timeline scrolls under a finger, so the idle hint says so and "Select a part" switches the
+   next drag on a track to selecting (Timeline's data-phone, under 520 px). */
+.hintPhone,
+.touchSelect {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .hintDesk {
+    display: none;
+  }
+
+  .hintPhone {
+    display: inline;
+  }
+
+  .touchSelect {
+    display: inline-flex;
+  }
+
+  .touchSelect[aria-pressed="true"] {
+    border-color: var(--accent-strong);
+    color: var(--accent-text);
+  }
+}
+
+/* Phones: the Separate panel becomes a bottom sheet over the tracks, opened from a bar fixed at the bottom of the
+   screen (play + "What should be pulled out?"), where a thumb reaches; tablets and desktops keep the side panel. */
+.phoneBar,
+.sheetBar,
+.sheetBackdrop {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .workspace {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .phoneBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px max(12px, env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+    background: var(--surface-1);
+    box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.28);
+  }
+
+  .phoneBar .play {
+    flex: none;
+  }
+
+  .phoneAsk {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: 48px;
+    padding: 0 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xl);
+    background: var(--surface-3);
+    color: var(--text-2);
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .phoneAsk span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .phoneAsk:focus-visible {
+    outline: none;
+    box-shadow: var(--focus);
+  }
+
+  .side {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    width: auto !important;
+    max-height: 84vh;
+    max-height: 84dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+    background: var(--surface-1);
+    box-shadow: var(--shadow-dialog);
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.28s;
+  }
+
+  .side[data-sheet="open"] {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .sheetBar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 8px 10px 0;
+    background: var(--surface-1);
+  }
+
+  .sheetHandle {
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    width: 40px;
+    height: 5px;
+    margin-left: -20px;
+    border-radius: 3px;
+    background: var(--border-strong);
+  }
+
+  .sheetBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: block;
+    background: rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .sheetBackdrop[data-open] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .side,
+  .side[data-sheet="open"],
+  .sheetBackdrop {
+    transition: none;
+  }
+}
+
+/* Phones: the transport is one row. Play is in the bottom bar, the shortcuts need a keyboard, and the buttons are a
+   little smaller; under 380 px the clock leaves out the total. The selection's bar is one row too, scrolling
+   sideways, with its clear button kept at the right edge. */
+@media (max-width: 640px) {
+  .transport {
+    gap: 2px;
+    padding: 8px 12px;
+  }
+
+  .transport > button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .transportPlay,
+  .keysButton,
+  .transport .divider {
+    display: none;
+  }
+
+  .time {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+
+  .context:not(.contextIdle):not(.contextMarking) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 8px 12px;
+    scrollbar-width: none;
+  }
+
+  .context:not(.contextIdle):not(.contextMarking) > :not(.spacer) {
+    flex: none;
+  }
+
+  .context:not(.contextIdle):not(.contextMarking) .contextText {
+    white-space: nowrap;
+  }
+
+  .context:not(.contextIdle):not(.contextMarking) > :last-child {
+    position: sticky;
+    right: 0;
+    background: var(--surface-2);
+    box-shadow: -14px 0 10px -4px var(--surface-2);
+  }
+
+  /* What you hear, then the exports at full width. */
+  .mixBar {
+    padding: 12px 14px 14px;
+  }
+
+  .mixText {
+    flex: 1 1 100%;
+  }
+
+  .mixBar > .spacer {
+    display: none;
+  }
+
+  .mixBar > button {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .contextIdle {
+    flex-wrap: nowrap;
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+
+  .contextIdle .contextText:first-child:not(:only-child) {
+    flex: 1 1 0;
+    font-size: 12px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 380px) {
+  .timeTotal {
+    display: none;
+  }
+}

@@ -170,16 +170,16 @@ export function AppHeader({
           <span className={styles.fileMeta}>
             {formatTime(source.duration)} · {source.channels > 1 ? "stereo" : "mono"} · 48 kHz
           </span>
-          <Button size="small" onClick={onHome}>
+          <Button size="small" className={styles.newFile} onClick={onHome}>
             New file
           </Button>
         </div>
       )}
       <div className={styles.spacer} />
       {session && (
-        <Button onClick={onHome}>
+        <Button onClick={onHome} aria-label="Projects">
           <Clock size={16} aria-hidden="true" />
-          Projects
+          <span className={styles.projectsLabel}>Projects</span>
         </Button>
       )}
       <StatusChip system={system} auth={auth} />
